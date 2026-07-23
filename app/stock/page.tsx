@@ -3,8 +3,7 @@
 import { useState } from "react";
 import { useStockQuery } from "@/hooks/useStockQuery";
 import { StockCodeForm } from "@/components/stock-chart/stock-code-form";
-import { CandlestickChart } from "@/components/stock-chart/candlestick-chart";
-import { RsiPanel } from "@/components/stock-chart/rsi-panel";
+import { StockChart } from "@/components/stock-chart/stock-chart";
 import { IndicatorControls } from "@/components/stock-chart/indicator-controls";
 import { Button } from "@/components/ui/button";
 
@@ -60,8 +59,12 @@ export default function StockPage() {
             rsiPeriod={rsiPeriod}
             onRsiPeriodChange={setRsiPeriod}
           />
-          <CandlestickChart candles={data.candles} shortMaPeriod={shortMaPeriod} longMaPeriod={longMaPeriod} />
-          <RsiPanel candles={data.candles} period={rsiPeriod} />
+          <StockChart
+            candles={data.candles}
+            shortMaPeriod={shortMaPeriod}
+            longMaPeriod={longMaPeriod}
+            rsiPeriod={rsiPeriod}
+          />
         </>
       )}
     </div>

@@ -14,8 +14,8 @@ const REQUEST_HEADERS = {
 };
 
 function toDate(text: string): string {
-  // "2024.03.15" -> "2024-03-15"
-  return text.trim().replace(/\./g, "-").replace(/-$/, "");
+  // "2024.03.15" -> "2024-03-15" (dateText is already regex-validated by the caller)
+  return text.trim().replace(/\./g, "-");
 }
 
 function toNumber(text: string): number {
@@ -65,7 +65,7 @@ export async function fetchDailyCandles(code: string, minTradingDays: number): P
     }
 
     // Naver lists rows newest-first per page; prepend so the running array stays ascending.
-    collected.unshift(...[...pageCandles].reverse());
+    collected.unshift(...pageCandles.toReversed());
 
     if (page >= MAX_PAGES) {
       historyTruncated = true;
