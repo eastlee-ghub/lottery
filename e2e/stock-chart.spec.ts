@@ -1,0 +1,76 @@
+import { expect, test } from "@playwright/test";
+
+function isoDate(daysAfterBase: number): string {
+  const base = new Date(Date.UTC(2024, 0, 1));
+  base.setUTCDate(base.getUTCDate() + daysAfterBase);
+  return base.toISOString().slice(0, 10);
+}
+
+const SAMPLE_RESULT = {
+  code: "005930",
+  candles: Array.from({ length: 70 }, (_, i) => ({
+    date: isoDate(i),
+    open: 70000 + i * 10,
+    high: 70500 + i * 10,
+    low: 69500 + i * 10,
+    close: 70200 + i * 10,
+    volume: 1_000_000 + i * 1000,
+  })),
+  historyTruncated: false,
+};
+
+test("[INV-1] the unofficial-source notice is always visible", async ({ page }) => {
+  await page.goto("/stock");
+  await expect(page.getByTestId("unofficial-source-notice")).toBeVisible();
+  await expect(page.getByTestId("unofficial-source-notice")).toContainText("비공식 출처");
+});
+
+test("[S1-1][S7] shows a loading indicator then renders the candlestick chart", async ({ page }) => {
+  await page.route("**/api/stock/**", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await route.fulfill({ json: SAMPLE_RESULT });
+  });
+
+  await page.goto("/stock");
+  await page.getByLabel("종목코드").fill("005930");
+  await page.getByRole("button", { name: "조회" }).click();
+
+  await expect(page.getByTestId("loading-indicator")).toBeVisible();
+  await expect(page.getByTestId("candlestick-chart")).toBeVisible();
+  await expect(page.getByTestId("candlestick-chart").locator("canvas").first()).toBeVisible();
+});
+
+test("[S2] shows an error message for a stock code that does not exist", async ({ page }) => {
+  await page.route("**/api/stock/**", async (route) => {
+    await route.fulfill({ status: 404, json: { error: "종목을 찾을 수 없습니다" } });
+  });
+
+  await page.goto("/stock");
+  await page.getByLabel("종목코드").fill("999999");
+  await page.getByRole("button", { name: "조회" }).click();
+
+  await expect(page.getByTestId("error-message")).toHaveText("종목을 찾을 수 없습니다");
+});
+
+test("[S5-1][S5-2] shows an error message and a retry button when the fetch fails", async ({ page }) => {
+  let requestCount = 0;
+  await page.route("**/api/stock/**", async (route) => {
+    requestCount += 1;
+    if (requestCount === 1) {
+      await route.fulfill({ status: 500, json: { error: "시세를 불러오지 못했습니다" } });
+    } else {
+      await route.fulfill({ json: SAMPLE_RESULT });
+    }
+  });
+
+  await page.goto("/stock");
+  await page.getByLabel("종목코드").fill("005930");
+  await page.getByRole("button", { name: "조회" }).click();
+
+  await expect(page.getByTestId("error-message")).toHaveText("시세를 불러오지 못했습니다");
+  const retryButton = page.getByRole("button", { name: "다시 시도" });
+  await expect(retryButton).toBeVisible();
+
+  await retryButton.click();
+  await expect(page.getByTestId("candlestick-chart")).toBeVisible();
+});
