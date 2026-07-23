@@ -74,3 +74,45 @@ test("[S5-1][S5-2] shows an error message and a retry button when the fetch fail
   await retryButton.click();
   await expect(page.getByTestId("candlestick-chart")).toBeVisible();
 });
+
+test("[S1-2] shows moving-average period controls with the default 20/60 values", async ({ page }) => {
+  await page.route("**/api/stock/**", (route) => route.fulfill({ json: SAMPLE_RESULT }));
+
+  await page.goto("/stock");
+  await page.getByLabel("종목코드").fill("005930");
+  await page.getByRole("button", { name: "조회" }).click();
+
+  await expect(page.getByLabel("단기 이동평균 기간")).toHaveValue("20");
+  await expect(page.getByLabel("장기 이동평균 기간")).toHaveValue("60");
+  await expect(page.getByTestId("candlestick-chart").locator("canvas").first()).toBeVisible();
+});
+
+test("[S3] recalculates the chart when a valid period is entered", async ({ page }) => {
+  await page.route("**/api/stock/**", (route) => route.fulfill({ json: SAMPLE_RESULT }));
+
+  await page.goto("/stock");
+  await page.getByLabel("종목코드").fill("005930");
+  await page.getByRole("button", { name: "조회" }).click();
+  await expect(page.getByTestId("candlestick-chart").locator("canvas").first()).toBeVisible();
+
+  await page.getByLabel("단기 이동평균 기간").fill("10");
+
+  await expect(page.getByLabel("단기 이동평균 기간")).toHaveValue("10");
+  await expect(page.getByText("1~200 사이 값을 입력하세요")).toHaveCount(0);
+  await expect(page.getByTestId("candlestick-chart").locator("canvas").first()).toBeVisible();
+});
+
+test("[S4-1][S4-2] rejects an out-of-range period and keeps the previous indicator", async ({ page }) => {
+  await page.route("**/api/stock/**", (route) => route.fulfill({ json: SAMPLE_RESULT }));
+
+  await page.goto("/stock");
+  await page.getByLabel("종목코드").fill("005930");
+  await page.getByRole("button", { name: "조회" }).click();
+  await expect(page.getByTestId("candlestick-chart").locator("canvas").first()).toBeVisible();
+
+  await page.getByLabel("단기 이동평균 기간").fill("0");
+
+  await expect(page.getByText("1~200 사이 값을 입력하세요")).toBeVisible();
+  // chart keeps rendering with the last valid period — no crash, no blank state
+  await expect(page.getByTestId("candlestick-chart").locator("canvas").first()).toBeVisible();
+});
