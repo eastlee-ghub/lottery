@@ -41,15 +41,29 @@ date: 2026-07-23
 **증거**: `e2e/stock-chart.spec.ts`의 `[S1-3]`, `[S3]`(RSI), `[S4-1][S4-2]`(RSI) 테스트, 실패 로그("Received: 11").
 
 ---
-triggers: [naverStockService, historyTruncated, "상장 이후 데이터만", page number out of range, pagination assumption]
-status: hypothesis
+triggers: [naverStockService, historyTruncated, "상장 이후 데이터만", page number out of range, pagination assumption, "data must be asc ordered by time", 0193W0, 클램프, clamp, duplicate page]
+status: verified
 scope: this-repo (finance.naver.com sise_day 페이지네이션)
 date: 2026-07-23
 ---
-## 네이버 일별시세의 "범위를 넘는 page 번호" 실제 동작이 미검증 상태
+## 네이버 일별시세는 범위를 넘는 page 번호에 빈 테이블이 아니라 마지막 페이지를 무한 반복한다
 
-**지시문**: `historyTruncated` 로직은 "요청 범위를 넘는 page 번호를 요청하면 빈 테이블이 온다"는 가정에 의존한다. 실제로 최근 상장된 종목(상장 후 3개월 미만)의 실제 코드로 라이브 검증을 한 번 해봐야 이 가정이 맞는지 확인된다 — 만약 네이버가 마지막 페이지를 반복 반환한다면 `historyTruncated`가 `false`로 잘못 나오고 중복 캔들이 섞일 수 있다.
+**지시문**: `fetchDailyCandles`의 페이지네이션 종료 조건을 "빈 페이지가 오면 끝"으로만 두지 마라. 거래 이력이 짧은 종목(특히 유동성 낮은 레버리지 ETF/ETN)은 실제 이력이 끝난 뒤에도 `page` 파라미터를 계속 올리면 마지막 유효 페이지의 내용을 그대로 반복해서 돌려준다. 새로 받은 페이지를 병합하기 전에 "이미 모은 것보다 더 오래된 날짜가 실제로 있는가"를 확인하고, 없거나 일부만 있으면 그 지점에서 `historyTruncated=true`로 멈춰라.
 
-**에피소드**: 코드 리뷰에서 지적됨. `services/__fixtures__/sise-day-empty.html` fixture 자체가 "빈 테이블이 온다"는 가정을 그대로 인코딩하고 있어서, 유닛테스트로는 이 가정 자체를 검증할 수 없다. 세션 시점에 확인 가능한 최근 상장 종목 코드를 확보하지 못해 라이브 검증은 보류했다.
+**에피소드**: idea-refine·write-spec 단계에서 이미 "네이버가 범위 밖 page에 빈 테이블을 줄 것"이라는 가정을 세웠고(→ 이전엔 hypothesis로만 기록), 코드 리뷰에서도 같은 우려가 나왔었다. 새로 추가한 종목명 검색 기능으로 "KODEX 삼성전자단일종목레버리지(0193W0)"를 실제 조회하다가 lightweight-charts가 `Assertion failed: data must be asc ordered by time`로 즉시 크래시하는 걸 실사로 발견했다. 원인을 표준 fetch 스크립트로 재현해보니, 이 종목은 page 4까지만 진짜 데이터(40일치)가 있고 page 5부터는 page 4와 완전히 동일한 10개 행을 그대로 반복하고 있었다 — 내 코드는 이걸 "새 데이터"로 착각해 오름차순이 깨진 채로 앞에 붙였다. 병합 전에 날짜 겹침을 확인하는 필터를 추가해 해결했고, 같은 실제 종목코드로 재검증해 정상 렌더링과 "상장 이후 데이터만 있습니다" 안내를 확인했다.
 
-**증거**: 없음 (재현 조건: 상장 3개월 미만 실제 KRX 종목코드로 `/stock` 조회 후 `historyTruncated` 및 캔들 개수/중복 여부 확인).
+**증거**: `services/naverStockService.ts`의 `newCandles` 겹침 필터링 로직 커밋, `services/naverStockService.test.ts`의 두 테스트("Naver clamps and re-serves the last page", "partial-overlap"), Browser MCP로 실제 0193W0 조회 시 크래시 없이 차트+"상장 이후 데이터만 있습니다" 렌더링 확인.
+
+---
+triggers: [Combobox, "@base-ui/react", base-ui, autocomplete, "click submit button", popup blocking click, "Runtime timeout"]
+status: hypothesis
+scope: this-repo (@base-ui/react Combobox, shadcn 래퍼 components/ui/combobox.tsx)
+date: 2026-07-23
+---
+## shadcn/Base UI Combobox 팝업이 열려 있으면 근처의 다른 버튼 클릭이 씹힐 수 있다
+
+**지시문**: `components/ui/combobox.tsx`(Base UI 기반)를 폼 안에서 별도 submit 버튼과 같이 쓸 계획이면, 먼저 "결과 없음" 상태에서 옆의 버튼을 클릭하는 흐름을 직접 손으로 테스트해봐라. Playwright에서 버튼 클릭이 30초 타임아웃으로 멈추고, Browser MCP로 재현했을 때도 첫 클릭은 아무 반응이 없고 두 번째 클릭에서야 입력값이 초기화되는 현상이 있었다 — 원인은 특정하지 못했다(Base UI의 outside-click/backdrop 처리로 추정). 재현되면 별도 submit 버튼 대신 입력 자체의 Enter 제출이나, Combobox를 쓰지 않는 직접 구현(`useState` + 수동 dropdown + `document` mousedown 리스너)으로 우회해라.
+
+**에피소드**: 종목명 검색 기능에 `Combobox`+`ComboboxInput`+별도 "조회" 버튼 조합을 썼다가, 결과가 없는 검색어 뒤 "조회" 버튼 클릭이 실제 브라우저(Browser MCP)와 Playwright 양쪽에서 먹통이 됐다. 근본 원인을 깊이 파기보다, 자체 구현한 단순 autocomplete(`components/stock-chart/stock-code-form.tsx`)로 바꿔 문제를 완전히 회피했다. Base UI Combobox 자체가 나쁘다는 결론은 아니다 — 별도 submit 버튼과의 조합에서만 문제를 봤고, `autoComplete="off"`를 안 걸었을 때의 브라우저 네이티브 자동완성과 뒤섞여 원인이 명확하지 않았다.
+
+**증거**: 관련 커밋에서 `combobox.tsx` 기반 구현이 자체 구현으로 교체됨. 재현 조건: `Combobox` 결과 0개 상태에서 인접 버튼 클릭 → Playwright 타임아웃 또는 Browser MCP에서 클릭 무반응.
