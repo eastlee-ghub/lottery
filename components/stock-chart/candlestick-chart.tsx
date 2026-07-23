@@ -4,19 +4,12 @@ import { useEffect, useRef } from "react";
 import { createChart, CandlestickSeries, LineSeries } from "lightweight-charts";
 import type { Candle } from "@/types/stock";
 import { calculateSMA } from "@/lib/indicators";
-
-export const DISPLAY_TRADING_DAYS = 65;
+import { displaySlice, toLineData } from "./chart-data";
 
 interface CandlestickChartProps {
   candles: Candle[];
   shortMaPeriod: number;
   longMaPeriod: number;
-}
-
-function toLineData(candles: Candle[], values: (number | null)[], offset: number) {
-  return candles
-    .map((c, i) => ({ time: c.date, value: values[offset + i] }))
-    .filter((point): point is { time: string; value: number } => point.value !== null);
 }
 
 export function CandlestickChart({ candles, shortMaPeriod, longMaPeriod }: CandlestickChartProps) {
@@ -32,12 +25,11 @@ export function CandlestickChart({ candles, shortMaPeriod, longMaPeriod }: Candl
       layout: { attributionLogo: false },
     });
 
-    const displayStart = Math.max(0, candles.length - DISPLAY_TRADING_DAYS);
-    const displaySlice = candles.slice(displayStart);
+    const { slice, offset } = displaySlice(candles);
 
     const candleSeries = chart.addSeries(CandlestickSeries);
     candleSeries.setData(
-      displaySlice.map((c) => ({
+      slice.map((c) => ({
         time: c.date,
         open: c.open,
         high: c.high,
@@ -48,11 +40,11 @@ export function CandlestickChart({ candles, shortMaPeriod, longMaPeriod }: Candl
 
     const shortMa = calculateSMA(candles, shortMaPeriod);
     const shortMaSeries = chart.addSeries(LineSeries, { color: "#f59e0b", lineWidth: 1 });
-    shortMaSeries.setData(toLineData(displaySlice, shortMa, displayStart));
+    shortMaSeries.setData(toLineData(slice, shortMa, offset));
 
     const longMa = calculateSMA(candles, longMaPeriod);
     const longMaSeries = chart.addSeries(LineSeries, { color: "#3b82f6", lineWidth: 1 });
-    longMaSeries.setData(toLineData(displaySlice, longMa, displayStart));
+    longMaSeries.setData(toLineData(slice, longMa, offset));
 
     chart.timeScale().fitContent();
 

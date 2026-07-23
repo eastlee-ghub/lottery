@@ -58,6 +58,8 @@ interface IndicatorControlsProps {
   onShortMaPeriodChange: (period: number) => void;
   longMaPeriod: number;
   onLongMaPeriodChange: (period: number) => void;
+  rsiPeriod: number;
+  onRsiPeriodChange: (period: number) => void;
 }
 
 export function IndicatorControls({
@@ -65,11 +67,14 @@ export function IndicatorControls({
   onShortMaPeriodChange,
   longMaPeriod,
   onLongMaPeriodChange,
+  rsiPeriod,
+  onRsiPeriodChange,
 }: IndicatorControlsProps) {
   return (
     <div className="flex flex-wrap gap-4">
       <PeriodInput id="short-ma-period" label="단기 이동평균 기간" value={shortMaPeriod} onChange={onShortMaPeriodChange} />
       <PeriodInput id="long-ma-period" label="장기 이동평균 기간" value={longMaPeriod} onChange={onLongMaPeriodChange} />
+      <PeriodInput id="rsi-period" label="RSI 기간" value={rsiPeriod} onChange={onRsiPeriodChange} />
     </div>
   );
 }

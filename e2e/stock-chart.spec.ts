@@ -116,3 +116,43 @@ test("[S4-1][S4-2] rejects an out-of-range period and keeps the previous indicat
   // chart keeps rendering with the last valid period — no crash, no blank state
   await expect(page.getByTestId("candlestick-chart").locator("canvas").first()).toBeVisible();
 });
+
+test("[S1-3] shows an RSI panel with the default period of 14", async ({ page }) => {
+  await page.route("**/api/stock/**", (route) => route.fulfill({ json: SAMPLE_RESULT }));
+
+  await page.goto("/stock");
+  await page.getByLabel("종목코드").fill("005930");
+  await page.getByRole("button", { name: "조회" }).click();
+
+  await expect(page.getByLabel("RSI 기간")).toHaveValue("14");
+  await expect(page.getByTestId("rsi-panel").locator("canvas").first()).toBeVisible();
+});
+
+test("[S3] recalculates the RSI panel when a valid period is entered", async ({ page }) => {
+  await page.route("**/api/stock/**", (route) => route.fulfill({ json: SAMPLE_RESULT }));
+
+  await page.goto("/stock");
+  await page.getByLabel("종목코드").fill("005930");
+  await page.getByRole("button", { name: "조회" }).click();
+  await expect(page.getByTestId("rsi-panel").locator("canvas").first()).toBeVisible();
+
+  await page.getByLabel("RSI 기간").fill("21");
+
+  await expect(page.getByLabel("RSI 기간")).toHaveValue("21");
+  await expect(page.getByText("1~200 사이 값을 입력하세요")).toHaveCount(0);
+  await expect(page.getByTestId("rsi-panel").locator("canvas").first()).toBeVisible();
+});
+
+test("[S4-1][S4-2] rejects an out-of-range RSI period and keeps the panel rendering", async ({ page }) => {
+  await page.route("**/api/stock/**", (route) => route.fulfill({ json: SAMPLE_RESULT }));
+
+  await page.goto("/stock");
+  await page.getByLabel("종목코드").fill("005930");
+  await page.getByRole("button", { name: "조회" }).click();
+  await expect(page.getByTestId("rsi-panel").locator("canvas").first()).toBeVisible();
+
+  await page.getByLabel("RSI 기간").fill("201");
+
+  await expect(page.getByText("1~200 사이 값을 입력하세요")).toBeVisible();
+  await expect(page.getByTestId("rsi-panel").locator("canvas").first()).toBeVisible();
+});

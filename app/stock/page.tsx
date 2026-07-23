@@ -4,16 +4,19 @@ import { useState } from "react";
 import { useStockQuery } from "@/hooks/useStockQuery";
 import { StockCodeForm } from "@/components/stock-chart/stock-code-form";
 import { CandlestickChart } from "@/components/stock-chart/candlestick-chart";
+import { RsiPanel } from "@/components/stock-chart/rsi-panel";
 import { IndicatorControls } from "@/components/stock-chart/indicator-controls";
 import { Button } from "@/components/ui/button";
 
 const DEFAULT_SHORT_MA_PERIOD = 20;
 const DEFAULT_LONG_MA_PERIOD = 60;
+const DEFAULT_RSI_PERIOD = 14;
 
 export default function StockPage() {
   const { status, data, error, errorKind, query, retry } = useStockQuery();
   const [shortMaPeriod, setShortMaPeriod] = useState(DEFAULT_SHORT_MA_PERIOD);
   const [longMaPeriod, setLongMaPeriod] = useState(DEFAULT_LONG_MA_PERIOD);
+  const [rsiPeriod, setRsiPeriod] = useState(DEFAULT_RSI_PERIOD);
 
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-4 p-6">
@@ -49,8 +52,11 @@ export default function StockPage() {
             onShortMaPeriodChange={setShortMaPeriod}
             longMaPeriod={longMaPeriod}
             onLongMaPeriodChange={setLongMaPeriod}
+            rsiPeriod={rsiPeriod}
+            onRsiPeriodChange={setRsiPeriod}
           />
           <CandlestickChart candles={data.candles} shortMaPeriod={shortMaPeriod} longMaPeriod={longMaPeriod} />
+          <RsiPanel candles={data.candles} period={rsiPeriod} />
         </>
       )}
     </div>
