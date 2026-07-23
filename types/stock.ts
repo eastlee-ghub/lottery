@@ -13,6 +13,11 @@ export interface StockQueryResult {
   historyTruncated: boolean; // true when fewer trading days exist than requested (e.g. recently listed stock)
 }
 
+export interface StockSearchResult {
+  code: string;
+  name: string;
+}
+
 export class StockNotFoundError extends Error {
   constructor(public readonly code: string) {
     super(`Stock not found: ${code}`);
