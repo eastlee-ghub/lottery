@@ -39,3 +39,17 @@ date: 2026-07-23
 **에피소드**: RSI를 별도 pane으로 합친 뒤 "canvas 2개(pane당 1개)"를 기대하고 `toHaveCount(2)`를 썼다가 실제로는 11개가 나와 3개 테스트가 깨졌다. `canvas.first()` 가시성 체크로 낮춰서 해결했다.
 
 **증거**: `e2e/stock-chart.spec.ts`의 `[S1-3]`, `[S3]`(RSI), `[S4-1][S4-2]`(RSI) 테스트, 실패 로그("Received: 11").
+
+---
+triggers: [naverStockService, historyTruncated, "상장 이후 데이터만", page number out of range, pagination assumption]
+status: hypothesis
+scope: this-repo (finance.naver.com sise_day 페이지네이션)
+date: 2026-07-23
+---
+## 네이버 일별시세의 "범위를 넘는 page 번호" 실제 동작이 미검증 상태
+
+**지시문**: `historyTruncated` 로직은 "요청 범위를 넘는 page 번호를 요청하면 빈 테이블이 온다"는 가정에 의존한다. 실제로 최근 상장된 종목(상장 후 3개월 미만)의 실제 코드로 라이브 검증을 한 번 해봐야 이 가정이 맞는지 확인된다 — 만약 네이버가 마지막 페이지를 반복 반환한다면 `historyTruncated`가 `false`로 잘못 나오고 중복 캔들이 섞일 수 있다.
+
+**에피소드**: 코드 리뷰에서 지적됨. `services/__fixtures__/sise-day-empty.html` fixture 자체가 "빈 테이블이 온다"는 가정을 그대로 인코딩하고 있어서, 유닛테스트로는 이 가정 자체를 검증할 수 없다. 세션 시점에 확인 가능한 최근 상장 종목 코드를 확보하지 못해 라이브 검증은 보류했다.
+
+**증거**: 없음 (재현 조건: 상장 3개월 미만 실제 KRX 종목코드로 `/stock` 조회 후 `historyTruncated` 및 캔들 개수/중복 여부 확인).
