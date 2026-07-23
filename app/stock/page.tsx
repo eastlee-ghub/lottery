@@ -47,6 +47,11 @@ export default function StockPage() {
 
       {status === "success" && data && (
         <>
+          {data.historyTruncated && (
+            <p data-testid="history-truncated-notice" className="text-sm text-muted-foreground">
+              상장 이후 데이터만 있습니다
+            </p>
+          )}
           <IndicatorControls
             shortMaPeriod={shortMaPeriod}
             onShortMaPeriodChange={setShortMaPeriod}

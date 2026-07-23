@@ -19,6 +19,12 @@ const SAMPLE_RESULT = {
   historyTruncated: false,
 };
 
+const RECENTLY_LISTED_RESULT = {
+  code: "900000",
+  candles: SAMPLE_RESULT.candles.slice(0, 20),
+  historyTruncated: true,
+};
+
 test("[INV-1] the unofficial-source notice is always visible", async ({ page }) => {
   await page.goto("/stock");
   await expect(page.getByTestId("unofficial-source-notice")).toBeVisible();
@@ -38,6 +44,7 @@ test("[S1-1][S7] shows a loading indicator then renders the candlestick chart", 
   await expect(page.getByTestId("loading-indicator")).toBeVisible();
   await expect(page.getByTestId("candlestick-chart")).toBeVisible();
   await expect(page.getByTestId("candlestick-chart").locator("canvas").first()).toBeVisible();
+  await expect(page.getByTestId("history-truncated-notice")).toHaveCount(0);
 });
 
 test("[S2] shows an error message for a stock code that does not exist", async ({ page }) => {
@@ -114,6 +121,17 @@ test("[S4-1][S4-2] rejects an out-of-range period and keeps the previous indicat
 
   await expect(page.getByText("1~200 사이 값을 입력하세요")).toBeVisible();
   // chart keeps rendering with the last valid period — no crash, no blank state
+  await expect(page.getByTestId("candlestick-chart").locator("canvas").first()).toBeVisible();
+});
+
+test("[S6-1][S6-2] shows a notice and the available data for a recently listed stock", async ({ page }) => {
+  await page.route("**/api/stock/**", (route) => route.fulfill({ json: RECENTLY_LISTED_RESULT }));
+
+  await page.goto("/stock");
+  await page.getByLabel("종목코드").fill("900000");
+  await page.getByRole("button", { name: "조회" }).click();
+
+  await expect(page.getByTestId("history-truncated-notice")).toHaveText("상장 이후 데이터만 있습니다");
   await expect(page.getByTestId("candlestick-chart").locator("canvas").first()).toBeVisible();
 });
 
