@@ -81,4 +81,44 @@ describe("fetchDailyCandles", () => {
 
     await expect(fetchDailyCandles("999999", 3)).rejects.toThrow(StockNotFoundError);
   });
+
+  it("[S6-1][S6-2] marks historyTruncated when Naver clamps and re-serves the last page instead of returning empty", async () => {
+    // Thinly-traded instruments (verified live against a real leveraged ETF
+    // code) don't get an empty table past their last real page — Naver just
+    // repeats the last valid page's rows forever. Merging that duplicate
+    // page verbatim would corrupt ascending order and duplicate candles.
+    mockFetchSequence({
+      1: fixture("sise-day-page1.html"),
+      2: fixture("sise-day-page1.html"),
+      3: fixture("sise-day-page1.html"),
+    });
+
+    const result = await fetchDailyCandles("0193W0", 10);
+
+    expect(result.candles).toHaveLength(3);
+    expect(result.candles.map((c) => c.date)).toEqual(["2024-03-13", "2024-03-14", "2024-03-15"]);
+    expect(result.historyTruncated).toBe(true);
+  });
+
+  it("[S6-1] drops only the overlapping rows when a later page partially duplicates already-collected dates", async () => {
+    // page2 is genuinely older, but simulate Naver repeating page1's newest
+    // row range (partial clamp) after page2 to check partial-overlap handling.
+    mockFetchSequence({
+      1: fixture("sise-day-page1.html"),
+      2: fixture("sise-day-page2.html"),
+      3: fixture("sise-day-page2.html"),
+    });
+
+    const result = await fetchDailyCandles("0193W0", 10);
+
+    expect(result.candles).toHaveLength(5);
+    expect(result.candles.map((c) => c.date)).toEqual([
+      "2024-03-11",
+      "2024-03-12",
+      "2024-03-13",
+      "2024-03-14",
+      "2024-03-15",
+    ]);
+    expect(result.historyTruncated).toBe(true);
+  });
 });

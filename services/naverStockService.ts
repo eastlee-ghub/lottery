@@ -8,7 +8,7 @@ const MAX_PAGES = 500; // hard stop against unbounded pagination
 // Naver serves a bot-block page (no table.type2 rows) to requests without a
 // browser-like User-Agent, which parsePage would otherwise misread as "no
 // data" and misreport as StockNotFoundError for every code.
-const REQUEST_HEADERS = {
+export const NAVER_REQUEST_HEADERS = {
   "User-Agent":
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
 };
@@ -53,7 +53,7 @@ export async function fetchDailyCandles(code: string, minTradingDays: number): P
 
   while (collected.length < minTradingDays) {
     const response = await fetch(`${SISE_DAY_URL}?code=${encodeURIComponent(code)}&page=${page}`, {
-      headers: REQUEST_HEADERS,
+      headers: NAVER_REQUEST_HEADERS,
     });
     const html = await response.text();
     const pageCandles = parsePage(html);
@@ -64,10 +64,29 @@ export async function fetchDailyCandles(code: string, minTradingDays: number): P
       break;
     }
 
-    // Naver lists rows newest-first per page; prepend so the running array stays ascending.
-    collected.unshift(...pageCandles.toReversed());
+    // Naver lists rows newest-first per page; oldest-first makes overlap checks read naturally.
+    const ascendingPageCandles = pageCandles.toReversed();
+    const oldestCollectedDate = collected[0]?.date;
 
-    if (page >= MAX_PAGES) {
+    // Once a code's real history is exhausted, Naver does NOT return an empty
+    // table for further page numbers — it clamps and re-serves the last valid
+    // page verbatim (confirmed against a real thinly-traded ETF). Detect that
+    // by dropping any row whose date isn't strictly older than what we already
+    // have; if nothing new survives (or only part of the page does), history
+    // is truncated and further pages would just repeat the same clamp.
+    const newCandles =
+      oldestCollectedDate === undefined
+        ? ascendingPageCandles
+        : ascendingPageCandles.filter((c) => c.date < oldestCollectedDate);
+
+    if (newCandles.length === 0) {
+      historyTruncated = true;
+      break;
+    }
+
+    collected.unshift(...newCandles);
+
+    if (newCandles.length < ascendingPageCandles.length || page >= MAX_PAGES) {
       historyTruncated = true;
       break;
     }
