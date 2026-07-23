@@ -5,6 +5,14 @@ import { StockNotFoundError } from "@/types/stock";
 const SISE_DAY_URL = "https://finance.naver.com/item/sise_day.naver";
 const MAX_PAGES = 500; // hard stop against unbounded pagination
 
+// Naver serves a bot-block page (no table.type2 rows) to requests without a
+// browser-like User-Agent, which parsePage would otherwise misread as "no
+// data" and misreport as StockNotFoundError for every code.
+const REQUEST_HEADERS = {
+  "User-Agent":
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+};
+
 function toDate(text: string): string {
   // "2024.03.15" -> "2024-03-15"
   return text.trim().replace(/\./g, "-").replace(/-$/, "");
@@ -44,7 +52,9 @@ export async function fetchDailyCandles(code: string, minTradingDays: number): P
   let historyTruncated = false;
 
   while (collected.length < minTradingDays) {
-    const response = await fetch(`${SISE_DAY_URL}?code=${encodeURIComponent(code)}&page=${page}`);
+    const response = await fetch(`${SISE_DAY_URL}?code=${encodeURIComponent(code)}&page=${page}`, {
+      headers: REQUEST_HEADERS,
+    });
     const html = await response.text();
     const pageCandles = parsePage(html);
 

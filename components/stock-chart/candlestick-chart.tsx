@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { createChart, CandlestickSeries, LineSeries } from "lightweight-charts";
+import { createChart, CandlestickSeries, LineSeries, HistogramSeries } from "lightweight-charts";
 import type { Candle } from "@/types/stock";
 import { calculateSMA } from "@/lib/indicators";
 import { displaySlice, toLineData } from "./chart-data";
@@ -45,6 +45,19 @@ export function CandlestickChart({ candles, shortMaPeriod, longMaPeriod }: Candl
     const longMa = calculateSMA(candles, longMaPeriod);
     const longMaSeries = chart.addSeries(LineSeries, { color: "#3b82f6", lineWidth: 1 });
     longMaSeries.setData(toLineData(slice, longMa, offset));
+
+    const volumeSeries = chart.addSeries(HistogramSeries, {
+      priceFormat: { type: "volume" },
+      priceScaleId: "volume",
+    });
+    chart.priceScale("volume").applyOptions({ scaleMargins: { top: 0.85, bottom: 0 } });
+    volumeSeries.setData(
+      slice.map((c) => ({
+        time: c.date,
+        value: c.volume,
+        color: c.close >= c.open ? "#26a69a" : "#ef5350",
+      })),
+    );
 
     chart.timeScale().fitContent();
 
